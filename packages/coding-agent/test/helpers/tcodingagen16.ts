@@ -255,6 +255,7 @@ export function createInputContext<C extends object = object, S extends object =
 		isGuidedGoalInterviewActive: vi.fn(() => false),
 		focusAsk: () => false,
 		cancelAsk: () => false,
+		askQuestion: () => undefined,
 	};
 	const merged = Object.assign(fn, options.ctx) as Merge<typeof fn, C>;
 	const ctx = fn as unknown as InteractiveModeContext;

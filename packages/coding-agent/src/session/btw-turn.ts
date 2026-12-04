@@ -66,6 +66,10 @@ export function runBtwTurn(
 		history?: readonly BtwHistoryTurn[];
 		/** Ask for steering prompts in an `<inject>` block (the `btw.inject` setting). */
 		inject?: boolean;
+		/** The highlighted question of the ask form the user is answering, when one waits. */
+		askQuestion?: string;
+		/** The option under the cursor in that question, on a choice. */
+		askOption?: string;
 		conversationKey: string;
 		onTextDelta: (delta: string) => void;
 		signal: AbortSignal;
@@ -106,7 +110,12 @@ export function runBtwTurn(
 		});
 	}
 	return session.runEphemeralTurn({
-		promptText: prompt.render(btwUserPrompt, { question: args.question, inject: args.inject }),
+		promptText: prompt.render(btwUserPrompt, {
+			question: args.question,
+			inject: args.inject,
+			askQuestion: args.askQuestion,
+			askOption: args.askOption,
+		}),
 		promptImages: args.images,
 		history,
 		conversationKey: args.conversationKey,

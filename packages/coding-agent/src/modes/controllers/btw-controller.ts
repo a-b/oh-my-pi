@@ -1,6 +1,6 @@
 import type { AssistantMessage, ImageContent } from "@oh-my-pi/pi-ai";
 import { jsx, type KeyEvent, type PasteEvent, type Signal, signal, untrack } from "@oh-my-pi/pi-tui";
-import { replaceTabs } from "../../utils/text-width";
+import { replaceTabs, truncateToWidth } from "../../utils/text-width";
 import type { TspMenuEntry } from "@oh-my-pi/pi-wire";
 import { logger, toError, withTimeout } from "@oh-my-pi/pi-utils";
 import {
@@ -30,13 +30,15 @@ import { sanitizeErrorLine } from "../view-model/chrome/error-block";
 import type { AgentViewSession, AgentViewSessionManager } from "../../session/agent-session-handle";
 import type { DroppedPrompt } from "../../session/agent-session-types";
 import { cfgBtwInject } from "../settings";
-import type { InteractiveModeContext } from "../types";
+import type { AskHighlight, InteractiveModeContext } from "../types";
 
 interface BtwRequest extends BtwTurnStart {
 	/** The inline panel's state (also drives copy/branch eligibility). */
 	panel: BtwPanelState;
 	abortController: AbortController;
 	question: string;
+	/** What the ask form waiting when asked had highlighted. */
+	ask?: AskHighlight;
 	images?: ImageContent[];
 	leafId: string | null;
 	sessionId: string;
@@ -609,9 +611,18 @@ export class BtwController {
 			if (!previous) this.#historyOverlay?.close();
 			this.#activeRequest?.panel.close();
 			const leafId = this.#sessionManager.getLeafId();
+			const ask = this.ctx.askQuestion();
+			const short = (text: string) => truncateToWidth(text, TRUNCATE_LENGTHS.SHORT);
+			// Asked over a waiting form: the topic is headed by the form question, and option, it is about.
+			const heading =
+				title ??
+				(ask === undefined
+					? undefined
+					: `/btw on "${short(ask.question)}"${ask.option === undefined ? "" : `, option "${short(ask.option)}"`}: ${trimmedQuestion}`);
 			const request: BtwRequest = {
-				...beginBtwTurn(trimmedQuestion, leafId, previous, images, title),
-				panel: new BtwPanelState(title),
+				...beginBtwTurn(trimmedQuestion, leafId, previous, images, heading),
+				panel: new BtwPanelState(heading),
+				ask,
 				abortController: new AbortController(),
 				question: trimmedQuestion,
 				images,
@@ -830,6 +841,8 @@ export class BtwController {
 				history: request.history,
 				// The same eligibility as the block and the key: no instruction where a block could never be sent.
 				inject: request.injectEnabled,
+				askQuestion: request.ask?.question,
+				askOption: request.ask?.option,
 				conversationKey: request.conversationKey,
 				onTextDelta: delta => {
 					const latest = getBtwLatestTurn(request.record);

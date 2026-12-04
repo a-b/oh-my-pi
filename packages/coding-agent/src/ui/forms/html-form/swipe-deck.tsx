@@ -28,6 +28,8 @@ export interface SwipeDeckProps {
 	readonly media?: () => ReadonlyMap<string, MediaState>;
 	/** Copy the host shows while sending the draft skips the deck. */
 	readonly skipNotice?: () => string | undefined;
+	/** Copy the host shows while the draft below is a /btw side question about this deck (terminal). */
+	readonly asideNotice?: () => string | undefined;
 	/** Clock (ms) the countdown reads. */
 	readonly now?: () => number;
 	/** Idle time (ms) after which the verdicts so far are sent. */
@@ -229,6 +231,7 @@ export function SwipeDeckDialog(props: SwipeDeckProps): JSXNode {
 		terminalRows: props.terminalRows?.() ?? 40,
 		media: props.media?.(),
 		skipNotice: props.skipNotice?.(),
+		asideNotice: props.asideNotice?.(),
 		remaining: remaining(),
 	});
 	return (

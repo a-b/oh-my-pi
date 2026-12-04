@@ -261,7 +261,8 @@ export class Shell {
 			else if (typeof view === "object" && view !== null && "kind" in view)
 				rows += renderBlock(view as UiNode, columns, { env }).rows.length;
 		};
-		for (const name of TERMINAL_DOCK.slice(TERMINAL_DOCK.indexOf(slot) + 1)) measure(this.dock.slot(name).view);
+		const order = untrack(() => this.dock.terminalOrder());
+		for (const name of order.slice(order.indexOf(slot) + 1)) measure(this.dock.slot(name).view);
 		return rows;
 	}
 

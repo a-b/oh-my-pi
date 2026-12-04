@@ -44,7 +44,7 @@ export type DockSlot =
 	/** Native only: the tray. */
 	| "tray";
 
-/** Terminal order, top to bottom. */
+/** Terminal order, top to bottom; a `/btw` panel moves under a waiting ask ({@link Dock.terminalOrder}). */
 export const TERMINAL_DOCK: readonly DockSlot[] = [
 	"pendingShell",
 	"pendingMessages",
@@ -115,12 +115,28 @@ export class Dock {
 		return order.map(name => this.slot(name).view);
 	}
 
-	/** The terminal dock as a region template: {@link TERMINAL_DOCK}, the {@link COVERING} slots drawn over the transcript. */
+	/**
+	 * The terminal order now: {@link TERMINAL_DOCK}, with a `/btw` panel under a waiting ask, where a
+	 * side question about the ask is read next to the composer (reactive).
+	 */
+	terminalOrder(): DockSlot[] {
+		const order: DockSlot[] = TERMINAL_DOCK.filter(name => name !== "btw");
+		const at = this.slot("ask").occupied() ? order.indexOf("ask") + 1 : TERMINAL_DOCK.indexOf("btw");
+		order.splice(at, 0, "btw");
+		return order;
+	}
+
+	/** The terminal dock as a region template: {@link terminalOrder}, the {@link COVERING} slots drawn over the transcript. */
 	terminalViews(): JSXNode {
-		return TERMINAL_DOCK.map(name =>
-			COVERING.includes(name)
-				? jsx("col", { role: "omp.dock.covering", children: this.slot(name).view }, name)
-				: this.slot(name).view,
-		);
+		const ask = this.slot("ask");
+		const btw = this.slot("btw");
+		return TERMINAL_DOCK.flatMap(name => {
+			if (COVERING.includes(name))
+				return [jsx("col", { role: "omp.dock.covering", children: this.slot(name).view }, name)];
+			// The panel's one view, in whichever of its two places the order gives it.
+			if (name === "btw") return [() => (ask.occupied() ? undefined : btw.view())];
+			if (name === "ask") return [ask.view, () => (ask.occupied() ? btw.view() : undefined)];
+			return [this.slot(name).view];
+		});
 	}
 }

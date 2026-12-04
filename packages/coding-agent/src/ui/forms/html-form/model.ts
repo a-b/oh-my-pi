@@ -86,6 +86,8 @@ export interface HtmlFormCallbacks {
 	releaseKeys?(): void;
 	/** A pointer event in the dialog: it takes keys again. */
 	claimKeys?(): void;
+	/** The side-question key (`app.ask.btw`): the user wants to ask about the highlighted question. */
+	onSideQuestion?(): void;
 	/** The countdown ran out: the draft is sent as it is. */
 	onTimeout?(data: HtmlFormData, notes: OptionNote[]): void;
 	/**
@@ -327,6 +329,23 @@ export class HtmlFormModel {
 
 	question(index: number): string {
 		return this.questions.get(this.field(index)) ?? this.field(index).name;
+	}
+
+	/**
+	 * The highlighted field's question and, on a choice field, the option under the cursor ("Other" on
+	 * its own-answer row); undefined on the Submit row. Tracked: a view reading it follows the highlight.
+	 */
+	activeQuestion(): { question: string; option?: string } | undefined {
+		const active = this.active();
+		if (active === "submit") return undefined;
+		const question = this.question(active);
+		const field = this.field(active);
+		if (field.kind !== "choice") return { question };
+		const row = this.row();
+		const choice = field.options[row];
+		const option = row === OTHER_ROW ? "Other" : choice && (flattenLine(spansText(choice.label)) || choice.value);
+		// A lone checkbox is its own question.
+		return option === undefined || option === question ? { question } : { question, option };
 	}
 
 	// ─── Answers ────────────────────────────────────────────────────────────
@@ -782,6 +801,14 @@ export class HtmlFormModel {
 			}
 			return true;
 		}
+		if (
+			this.#callbacks.onSideQuestion &&
+			getKeybindings().matches(key, "app.ask.btw") &&
+			untrack(() => this.asksAside(isPrintable(key)))
+		) {
+			this.#callbacks.onSideQuestion();
+			return true;
+		}
 		if (!hidden) {
 			if (getKeybindings().matches(key, "app.clipboard.pasteImage")) {
 				this.#pasteKey();
@@ -1058,6 +1085,21 @@ export class HtmlFormModel {
 		if (!isDropdown(field) && untrack(this.dropdown) === undefined && untrack(this.row) === OTHER_ROW)
 			return { kind: "other", field: active };
 		return undefined;
+	}
+
+	/**
+	 * Whether the side-question key acts now: a question is highlighted, and a `printable` key would
+	 * not go into text already typed. As in the composer, `?` asks only where it would start the text;
+	 * in a number, which takes no `?`, it always asks. Tracked: a hint reading it follows the form.
+	 */
+	asksAside(printable: boolean): boolean {
+		const active = this.active();
+		if (this.hidden() || this.note() || this.dropdown() !== undefined || active === "submit") return false;
+		if (!printable) return true;
+		const field = this.field(active);
+		const answer = this.answer(active);
+		if (field.kind === "text") return field.type === "number" || field.type === "range" || answer.text.text === "";
+		return isDropdown(field) || this.row() !== OTHER_ROW || answer.other.text === "";
 	}
 
 	#pasteInto(target: TextBox, text: string): void {

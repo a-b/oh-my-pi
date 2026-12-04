@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, spyOn, vi } from "bun:test";
 import { Agent } from "@oh-my-pi/pi-agent-core";
-import { type KeyEvent, UiNode } from "@oh-my-pi/pi-tui";
+import { jsx, type KeyEvent, UiNode } from "@oh-my-pi/pi-tui";
 import { bubbleEvent } from "@oh-my-pi/pi-tui/dispatch";
 import type { MouseEvent } from "@oh-my-pi/pi-tui/driver/contract";
 import { memoryTerminal } from "@oh-my-pi/pi-tui/testing/memory-terminal";
@@ -201,6 +201,58 @@ describe("ExtensionUiController form dialog", () => {
 		expect(await pending).toEqual({ data: { db: "sqlite" } });
 		expect(h.composer.text()).toBe("/model");
 		expect(h.controller.composerAsk()).toBeUndefined();
+	});
+
+	it("moves the keys to the composer with the /btw sigil on the side-question key; the form stays and answers", async () => {
+		const h = makeHarness();
+		const pending = h.controller.showFormDialog(formHtml);
+		expect(h.controller.askQuestion()).toEqual({ question: "Database", option: "SQLite" });
+		h.press("?");
+		expect(h.composerFocused()).toBe(true);
+		expect(h.composer.text()).toBe("? ");
+		expect(h.askSlot()).toBe(true);
+		h.controller.focusAsk();
+		h.press("tab", "enter");
+		expect(await pending).toEqual({ data: { db: "sqlite" } });
+		expect(h.controller.askQuestion()).toBeUndefined();
+	});
+
+	it("keeps a draft the composer holds when the side-question key hands it the keys", () => {
+		const h = makeHarness();
+		void h.controller.showFormDialog(formHtml);
+		h.composer.setText("half typed");
+		h.controller.focusAsk();
+		h.press("?");
+		expect(h.composer.text()).toBe("half typed");
+		expect(h.composerFocused()).toBe(true);
+	});
+
+	it("says in the form how to ask a side question, then names the highlighted question and option while one is drafted", () => {
+		const h = makeHarness();
+		void h.controller.showFormDialog(formHtml);
+		expect(h.screen()).toContain("? asks a side question about what is highlighted");
+		h.press("down", "?");
+		expect(h.screen()).toContain('Side question about "Database", option "Postgres"');
+		h.composer.setText("");
+		expect(h.screen()).not.toContain("Side question about");
+	});
+
+	it("draws a /btw panel under a waiting form, and back in its own place once the form is answered", async () => {
+		const h = makeHarness();
+		h.ctx.shell.dock.slot("btw").set(() => jsx("md", { text: "BTW-PANEL" }));
+		h.ctx.shell.dock.slot("progress").set(() => jsx("md", { text: "PROGRESS-ROW" }));
+		const at = (text: string) => h.screen().indexOf(text);
+		expect(at("BTW-PANEL")).toBeGreaterThanOrEqual(0);
+		expect(at("BTW-PANEL")).toBeLessThan(at("PROGRESS-ROW"));
+
+		const pending = h.controller.showFormDialog(formHtml);
+		expect(at("PROGRESS-ROW")).toBeLessThan(at("Submit"));
+		expect(at("Submit")).toBeLessThan(at("BTW-PANEL"));
+
+		h.press("tab", "enter");
+		await pending;
+		expect(at("BTW-PANEL")).toBeGreaterThanOrEqual(0);
+		expect(at("BTW-PANEL")).toBeLessThan(at("PROGRESS-ROW"));
 	});
 });
 

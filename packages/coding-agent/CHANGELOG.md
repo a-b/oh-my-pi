@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added `app.ask.btw` (`?`): on a highlighted question of a pending ask form, start a `/btw` side question about it and the option under the cursor; the form says how, the form and the answer's heading name both, and `/btw` answers given while a form waits know which question and option are highlighted
+
+### Changed
+
+- The `/btw` panel shows under a waiting ask form, next to the composer, instead of above it
+
 ## [19.4.4] - 2026-12-04
 
 ### Added

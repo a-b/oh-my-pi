@@ -11,6 +11,7 @@ import { loadThemeSync } from "@oh-my-pi/pi-tui/theme/loader";
 import type { HtmlFormData } from "../../../src/tools/html-form/data";
 import { parseHtmlForm } from "../../../src/tools/html-form/parse";
 import { SwipeDeckDialog, SwipeDeckModel } from "../../../src/ui/forms/html-form";
+import { swipeDeckKeyHints } from "../../../src/ui/styles/forms/swipe-deck";
 import "../../../src/ui/styles/panels/ask-dialog";
 import { keyEvent } from "../../helpers/input-harness";
 import { nativeShell } from "../../helpers/native-shell";
@@ -60,6 +61,18 @@ describe("swipe deck model", () => {
 		expect(model.leaving()).toBeUndefined();
 		model.action("yes", "body/deck/k1");
 		expect(model.verdicts()).toEqual(["no", "yes"]);
+	});
+
+	it("reports the side-question key while a card is on top, deciding nothing", () => {
+		const onSideQuestion = vi.fn();
+		const model = new SwipeDeckModel(parseHtmlForm(DECK), { onSubmit: () => {}, onCancel: () => {}, onSideQuestion });
+		expect(swipeDeckKeyHints(model)).toContain("? side question");
+		model.key(keyEvent("?"));
+		expect(onSideQuestion).toHaveBeenCalledTimes(1);
+		expect(model.verdicts()).toEqual([]);
+		for (const key of ["right", "right", "right", "?"]) model.key(keyEvent(key));
+		expect(onSideQuestion).toHaveBeenCalledTimes(1);
+		expect(swipeDeckKeyHints(model)).not.toContain("side question");
 	});
 });
 
@@ -113,6 +126,7 @@ describe("swipe deck in the terminal", () => {
 		expect(first.some(row => row.includes("Which findings should I fix?"))).toBe(true);
 		expect(first.some(row => row.includes(" N+1 queries in /orders "))).toBe(true);
 		expect(first.some(row => row.includes("◉ ○ ○"))).toBe(true);
+		expect(rows(160).some(row => row.includes("? side question"))).toBe(true);
 
 		press("left");
 		const next = rows(76);
@@ -123,6 +137,7 @@ describe("swipe deck in the terminal", () => {
 		const done = rows(76);
 		expect(done.some(row => row.includes("That's every card"))).toBe(true);
 		expect(done.some(row => row.includes("1 Fix · 1 Ignore · 1 skipped"))).toBe(true);
+		expect(rows(160).some(row => row.includes("side question"))).toBe(false);
 	});
 
 	it("deals the top card askew, its words broken across rows, and lines them up as it settles", () => {
