@@ -248,7 +248,7 @@ function pythonCommandPrefixLength(trimmedText: string): 0 | 1 | 2 {
 }
 
 /** The side question after a single leading `?`, or undefined when the draft has no such sigil. */
-function parseBtwShortcutInput(text: string): string | undefined {
+export function parseBtwShortcutInput(text: string): string | undefined {
 	const trimmed = text.trimStart();
 	return trimmed[0] === "?" && trimmed[1] !== "?" ? trimmed.slice(1).trim() : undefined;
 }

@@ -43,6 +43,8 @@ export type HtmlFormLook = {
 	readonly terminalRows: number;
 	readonly media?: ReadonlyMap<string, MediaState>;
 	readonly skipNotice?: string;
+	/** The question a /btw draft below is about. */
+	readonly asideNotice?: string;
 	/** Time left before the draft is sent (ms). */
 	readonly remaining?: number;
 	/** The terminal's cursor marks the caret (`showHardwareCursor`): editors draw none of their own. */
@@ -57,6 +59,12 @@ export function noteEditHint(model: HtmlFormModel): string {
 	const note = model.note();
 	const chosen = note !== undefined && model.answer(note.field).checked.has(note.option);
 	return `enter save · blank removes · esc keep${chosen ? "" : " · sent only if chosen"}`;
+}
+
+/** The side-question key where it would act now ({@link HtmlFormModel.asksAside}), else "". */
+function sideQuestionKey(model: HtmlFormModel): string {
+	const [key] = getKeybindings().keysFor("app.ask.btw");
+	return key !== undefined && model.asksAside(key.length === 1) ? actionKey("app.ask.btw") : "";
 }
 
 /**
@@ -77,6 +85,7 @@ export function htmlFormKeyHints(model: HtmlFormModel): string {
 		.keysFor("app.ask.note")
 		.filter(key => !dropdown || (key.length !== 1 && !/^shift\+.$/.test(key)));
 	const note = option && noteKey ? ` · ${formatKeyHint(noteKey)} note` : "";
+	const btw = sideQuestionKey(model);
 	const enter = formatKeyHint("enter");
 	const upDown = `${actionKey("tui.select.up")}/${actionKey("tui.select.down")}`;
 	if (model.dropdown() !== undefined) return `${upDown} highlight · ${enter} choose${note} · ${cancel} close`;
@@ -93,7 +102,7 @@ export function htmlFormKeyHints(model: HtmlFormModel): string {
 	else action = `${enter} ${model.sole ? "submit" : "choose"}`;
 	const hints = [`${action}${note}`, `${upDown} move`];
 	if (field) hints.push(`${formatKeyHint("tab")} next field`);
-	hints.push(`${cancel} composer${hide ? ` · ${hide} hide` : ""}`);
+	hints.push(`${cancel} composer${hide ? ` · ${hide} hide` : ""}${btw ? ` · ${btw} side question` : ""}`);
 	if (model.layout.groups.length > 1) {
 		const keys =
 			field?.kind === "text" || dropdown
@@ -814,9 +823,13 @@ function paintHtmlForm(node: UiNode, cx: PaintContext): Block {
 	}
 	const inner = cx.width - 4;
 	const view = currentView(model, !look.terminalCursor);
-	const skip = look.skipNotice
-		? wrap(theme.fg("warning", `${theme.symbols.symbol("status.warning")} ${flattenLine(look.skipNotice)}`), inner)
-		: [];
+	// One line under the form: the skip warning, else the side question's subject.
+	const notice = look.skipNotice
+		? theme.fg("warning", `${theme.symbols.symbol("status.warning")} ${flattenLine(look.skipNotice)}`)
+		: look.asideNotice
+			? theme.fg("btwMode", `? ${flattenLine(look.asideNotice)}`)
+			: undefined;
+	const skip = notice ? wrap(notice, inner) : [];
 	// At most HEIGHT_RATIO of the terminal, and no taller than the rows the rest of the dock leaves (`cx.height`, set
 	// when the dock would outgrow the screen): rows past the screen's top could never be scrolled to.
 	const limit = Math.max(
@@ -825,7 +838,17 @@ function paintHtmlForm(node: UiNode, cx: PaintContext): Block {
 	);
 	const layouts: TextareaLayouts = new Map();
 	let column = buildColumn(cx, look, view, inner, layouts);
-	const body = Math.min(tallest(cx, look, inner, view, layouts), limit);
+	const natural = tallest(cx, look, inner, view, layouts);
+	// A spare row under a form shorter than the limit says how to ask a side question; it stays, blank, where
+	// the key would not act, so the card keeps its height.
+	const spare = actionKey("app.ask.btw") !== "" && natural < limit;
+	const body = Math.min(natural, limit) + (spare ? 1 : 0);
+	if (spare && skip.length === 0) {
+		const btw = model.focused() ? sideQuestionKey(model) : "";
+		skip.push(
+			btw ? theme.fg("dim", truncate(`${btw} asks a side question about what is highlighted`, inner, "…")) : "",
+		);
+	}
 	// A warning must leave at least one row for the form itself.
 	skip.length = Math.min(skip.length, Math.max(0, body - 1));
 	// The notice takes its rows from the body, so measure the column against what it leaves.

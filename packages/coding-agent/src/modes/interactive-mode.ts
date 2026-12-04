@@ -275,6 +275,7 @@ import { sanitizeStatusText } from "./view-model/chrome/shared";
 import { invokeSkillCommandFromText, isKnownSkillCommand } from "./skill-command";
 import type {
 	AgentHubOpenOptions,
+	AskHighlight,
 	AssistantView,
 	DockModels,
 	ExecRunPresentation,
@@ -7571,6 +7572,10 @@ export class InteractiveMode implements InteractiveModeContext {
 
 	cancelAsk(): boolean {
 		return this.#extensionUiController.cancelAsk();
+	}
+
+	askQuestion(): AskHighlight | undefined {
+		return this.#extensionUiController.askQuestion();
 	}
 
 	get isBtwFocused(): boolean {

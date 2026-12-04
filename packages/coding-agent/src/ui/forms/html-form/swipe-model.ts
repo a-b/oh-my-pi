@@ -41,6 +41,8 @@ export interface SwipeDeckCallbacks {
 	releaseKeys?(): void;
 	/** A pointer action in the deck: it takes keys again. */
 	claimKeys?(): void;
+	/** The side-question key (`app.ask.btw`): the user wants to ask about the top card. */
+	onSideQuestion?(): void;
 }
 
 /** A card and the verdict it got. */
@@ -184,6 +186,14 @@ export class SwipeDeckModel {
 		if (untrack(this.hidden)) {
 			if (!keybindings.matches(key, "tui.select.confirm")) return false;
 			this.hidden.set(false);
+			return true;
+		}
+		if (
+			this.#callbacks.onSideQuestion &&
+			keybindings.matches(key, "app.ask.btw") &&
+			untrack(this.verdicts).length < this.cards.length
+		) {
+			this.#callbacks.onSideQuestion();
 			return true;
 		}
 		const id = listKeyId(key);

@@ -109,6 +109,7 @@ async function harness() {
 		handleBtwBranch: vi.fn(async () => {}),
 		handleImagePaste: vi.fn(async () => false),
 		handleImagePathPaste,
+		askQuestion: () => undefined,
 		// Push-to-talk as the interactive mode wires it: what a recognized hold starts, dictating into `target`.
 		dictationSpaceHold: (target: DictationTarget): SpaceHoldHandler => ({
 			enabled: () => true,

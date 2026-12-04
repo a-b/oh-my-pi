@@ -3,6 +3,7 @@ import type { HtmlFormData, OptionNote } from "../../../src/tools/html-form/data
 import { parseHtmlForm } from "../../../src/tools/html-form/parse";
 import type { DialogVim } from "../../../src/ui/composer/vim-editor";
 import { type HtmlFormCallbacks, HtmlFormModel } from "../../../src/ui/forms/html-form";
+import { htmlFormKeyHints } from "../../../src/ui/styles/forms/html-form";
 import { keyEvent } from "../../helpers/input-harness";
 
 const DB_FORM = `<form>
@@ -285,6 +286,51 @@ describe("html form model", () => {
 			model.paste("!");
 			press('"?"', "escape", "u");
 			expect(model.data()).toEqual({ answer: "a" });
+		});
+	});
+
+	describe("side-question key", () => {
+		it("asks about the highlighted question, and not from the Submit row", () => {
+			const onSideQuestion = vi.fn();
+			const { model, press } = dialog(DB_FORM, { onSideQuestion });
+			expect(htmlFormKeyHints(model)).toContain("? side question");
+			press("?");
+			expect(onSideQuestion).toHaveBeenCalledTimes(1);
+			expect(model.activeQuestion()).toEqual({ question: "Database", option: "SQLite" });
+			press("down");
+			expect(model.activeQuestion()).toEqual({ question: "Database", option: "Postgres" });
+			press("tab");
+			expect(model.activeQuestion()).toBeUndefined();
+			expect(htmlFormKeyHints(model)).not.toContain("side question");
+			expect(model.key(keyEvent("?"))).toBe(false);
+			expect(onSideQuestion).toHaveBeenCalledTimes(1);
+		});
+
+		it("asks from an empty text box and types into one that holds text, hinting only where it asks", () => {
+			const onSideQuestion = vi.fn();
+			const { model, press } = dialog(ONE_FIELD, { onSideQuestion });
+			expect(htmlFormKeyHints(model)).toContain("? side question");
+			press("?");
+			expect(onSideQuestion).toHaveBeenCalledTimes(1);
+			expect(model.data()).toEqual({ answer: "" });
+			press('"hi"', "?");
+			expect(onSideQuestion).toHaveBeenCalledTimes(1);
+			expect(model.data()).toEqual({ answer: "hi?" });
+			expect(htmlFormKeyHints(model)).not.toContain("side question");
+		});
+
+		it("asks from a number box whatever it holds: a number takes no `?`", () => {
+			const onSideQuestion = vi.fn();
+			const { model, press } = dialog(
+				`<form><label>Days <input type="number" name="days" value="30"></label></form>`,
+				{
+					onSideQuestion,
+				},
+			);
+			expect(htmlFormKeyHints(model)).toContain("? side question");
+			press("?");
+			expect(onSideQuestion).toHaveBeenCalledTimes(1);
+			expect(model.data()).toEqual({ days: 30 });
 		});
 	});
 });

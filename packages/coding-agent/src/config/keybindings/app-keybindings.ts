@@ -21,6 +21,7 @@ interface AppKeybindings {
 	"app.tools.toggleVisibility": true;
 	"app.ask.hide": true;
 	"app.ask.note": true;
+	"app.ask.btw": true;
 	"app.approval.approve": true;
 	"app.editor.external": true;
 	"app.local.open": true;
@@ -153,6 +154,11 @@ export const KEYBINDINGS = {
 		// Dropdowns keep printable keys for type-ahead, so they take the first non-printable key.
 		defaultKeys: ["n", "alt+n"],
 		description: "Add or edit a note on the highlighted ask option",
+	},
+	"app.ask.btw": {
+		// The composer's /btw sigil: as there, it asks only where it would start the text.
+		defaultKeys: "?",
+		description: "Ask a /btw side question about the highlighted ask question",
 	},
 	"app.approval.approve": {
 		// A chord, not Enter: an Enter typed for the composer as the prompt appears must not approve.

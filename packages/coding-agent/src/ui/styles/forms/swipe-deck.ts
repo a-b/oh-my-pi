@@ -46,6 +46,8 @@ export type SwipeDeckLook = {
 	readonly media?: ReadonlyMap<string, MediaState>;
 	/** Copy the host shows while sending the draft skips the deck. */
 	readonly skipNotice?: string;
+	/** The question a /btw draft below is about. */
+	readonly asideNotice?: string;
 	/** Countdown left (ms), when one runs. */
 	readonly remaining?: number;
 };
@@ -90,7 +92,8 @@ function deckKeys(model: SwipeDeckModel): string[] {
  */
 export function swipeDeckKeyHints(model: SwipeDeckModel): string {
 	const hide = actionKey("app.ask.hide");
-	const composer = `${actionKey("tui.select.cancel")} composer${hide ? ` · ${hide} hide` : ""}`;
+	const btw = model.finished() ? "" : actionKey("app.ask.btw");
+	const composer = `${actionKey("tui.select.cancel")} composer${hide ? ` · ${hide} hide` : ""}${btw ? ` · ${btw} side question` : ""}`;
 	return [...deckKeys(model), composer].join(" · ");
 }
 
@@ -338,12 +341,22 @@ function paintSwipeDeck(node: UiNode, cx: PaintContext): Block {
 	const limit = Math.max(1, Math.min(Math.floor(terminalRows * HEIGHT_RATIO), cx.height ?? Infinity) - CHROME_ROWS);
 	const pictureRows = pictureRowLimit(terminalRows);
 	const above = [lastVerdictRow(theme, model, inner)];
+	const btw = model.finished() ? "" : actionKey("app.ask.btw");
 	const below = [
 		pipRow(theme, model, inner),
-		center(theme.fg("dim", truncate(deckKeys(model).join(" · "), inner, "…")), inner),
+		center(
+			theme.fg(
+				"dim",
+				truncate([...deckKeys(model), ...(btw ? [`${btw} side question`] : [])].join(" · "), inner, "…"),
+			),
+			inner,
+		),
+		// One notice: the skip warning, else the side question's subject.
 		...(look.skipNotice
 			? wrap(theme.fg("warning", `${theme.symbols.symbol("status.warning")} ${flattenLine(look.skipNotice)}`), inner)
-			: []),
+			: look.asideNotice
+				? wrap(theme.fg("btwMode", `? ${flattenLine(look.asideNotice)}`), inner)
+				: []),
 	];
 	const intro = introLines(cx, look, inner, pictureRows);
 	// A card as wide as the box allows, as tall as the tallest card's content needs (every card the same size, so

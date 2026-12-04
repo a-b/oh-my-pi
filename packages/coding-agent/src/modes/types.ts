@@ -455,6 +455,12 @@ export interface AgentHubOpenOptions {
 	trayFirst?: boolean;
 }
 
+/** What an ask form has highlighted: a question, and on a choice the option under the cursor. */
+export interface AskHighlight {
+	question: string;
+	option?: string;
+}
+
 export interface InteractiveModeContext {
 	// UI access
 	/**
@@ -1125,6 +1131,8 @@ export interface InteractiveModeContext {
 	focusAsk(): boolean;
 	/** Cancels the ask waiting above the composer, as its Cancel does; false when none waits. */
 	cancelAsk(): boolean;
+	/** The highlighted question (and option) of the ask form waiting above the composer; undefined with none. */
+	askQuestion(): AskHighlight | undefined;
 	/** Vim for a dialog's text box (start mode, clipboard registers) while `tui.vimMode` is on. */
 	dialogVim(): DialogVim | undefined;
 	/** The composer talks to a `/btw` note (Tern): plain drafts go to its topic as follow-ups. */

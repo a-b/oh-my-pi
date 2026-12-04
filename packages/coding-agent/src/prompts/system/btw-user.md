@@ -8,6 +8,13 @@ Steering: only when the question asks for a steering, correction, or instruction
 <inject>Pause the refactor and fix the failing build first, then rerun the tests before continuing.</inject>
 NEVER put quote markers, bullets, or code fences around or inside the block, and NEVER write the tag anywhere else.
 {% endif %}
+{% if askQuestion %}
+A form in the main session awaits the user's answer; they have this question highlighted: {{ askQuestion }}
+{% if askOption %}
+Their cursor is on this option of it: {{ askOption }}
+{% endif %}
+The side question is likely about what they have highlighted.
+{% endif %}
 Question:
 {{ question }}
 </btw>

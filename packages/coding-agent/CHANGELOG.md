@@ -11,6 +11,7 @@
 - Transition tables now draw Sankey charts showing where counts or amounts flow between states.
 - Added `relocateForeignReasoning` (Model → Thinking, off by default) to keep code blocks and technical notes from other models' reasoning in their tool results after switching to Claude, instead of dropping that reasoning.
 - Added `task.pendingJobs` to choose what happens when a subagent finishes with background jobs still running: `handoff` (default) returns its result at once and passes its running bash jobs to the parent, naming them in the result; `block` keeps reminding the subagent to wait for or cancel its jobs before it may end a turn.
+- Added `app.ask.btw` (`?`): on a highlighted question of a pending ask form, start a `/btw` side question about it and the option under the cursor; the form says how, the form and the answer's heading name both, and `/btw` answers given while a form waits know which question and option are highlighted
 
 ### Changed
 
@@ -19,6 +20,7 @@
 - Refined the `pragmatic` personality preset to lead with verdicts and recommendations, keep post-action reports compact, treat questions as requests for answers, and discourage emotional statements ([#21780](https://github.com/can1357/oh-my-pi/pull/21780) by [@asuffield](https://github.com/asuffield))
 - Viewing a subagent that hands its result over, is parked or is killed now returns you to its parent agent (the main session when the parent is not live) instead of leaving you on the finished agent or always sending you to the main session.
 - Print mode (`-p`, `--mode json`) no longer sends the TUI color/LaTeX guidance or the personality section in the system prompt ([#21969](https://github.com/can1357/oh-my-pi/pull/21969) by [@abilliontokens](https://github.com/abilliontokens))
+- The `/btw` panel shows under a waiting ask form, next to the composer, instead of above it
 
 ### Fixed
 

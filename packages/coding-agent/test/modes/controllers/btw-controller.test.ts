@@ -98,6 +98,7 @@ function makeCtx(session: Session, settings: Readonly<Record<string, unknown>> =
 		handleBtwBranch: vi.fn(async () => {}),
 		handleImagePaste: vi.fn(async () => false),
 		handleImagePathPaste: vi.fn(async () => {}),
+		askQuestion: () => undefined,
 		// Speech-to-text off: the space bar types.
 		dictationSpaceHold: () => ({ enabled: () => false, onStart: () => {}, onEnd: () => {} }),
 		setTestLeafId(next: string | null) {
@@ -689,6 +690,22 @@ describe("BtwController", () => {
 			await controller.start("");
 			expect(historySheet(ctx.shell).text(100)).not.toContain("Partial answer");
 		});
+	});
+
+	it("tells a side turn asked over a waiting form which question and option are highlighted, and heads the answer with them", async () => {
+		const turn = answering();
+		const ctx = makeCtx(fakeSession(turn));
+		Object.assign(ctx, { askQuestion: () => ({ question: "Session lifetime", option: "7 days" }) });
+		await track(new BtwController(ctx)).start("why?");
+		await drain();
+		const promptText = turn.mock.calls[0]?.[0].promptText;
+		expect(promptText).toContain("Session lifetime");
+		expect(promptText).toContain("7 days");
+		expect(inlineText(ctx.shell, 120)).toContain('/btw on "Session lifetime", option "7 days": why?');
+
+		const plain = await ask({ question: "why?" });
+		expect(plain.turn.mock.calls[0]?.[0].promptText).not.toContain("highlighted");
+		expect(inlineText(plain.ctx.shell, 120)).toContain("/btw why?");
 	});
 });
 

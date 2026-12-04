@@ -47,7 +47,12 @@ import type { ExtensionHostUIContext } from "../../extensibility/extensions/runn
 import type { ExtensionUiHost } from "../../extensibility/extensions/render-types";
 import { cfgExtensionAssistantTextRenderers } from "../../extensibility/settings";
 import { cfgToolsApprovalKeys } from "../../tools/settings";
-import type { ComposerOwner, InteractiveModeContext, InteractiveSelectorDialogOptions } from "../../modes/types";
+import type {
+	AskHighlight,
+	ComposerOwner,
+	InteractiveModeContext,
+	InteractiveSelectorDialogOptions,
+} from "../../modes/types";
 import { computeSessionContextBreakdownWithSavings } from "../../session/context-usage-runtime";
 import { normalizeCustomMessagePayload, USER_INTERRUPT_LABEL } from "../../session/messages";
 import { launchTerminal } from "../../subprocess/terminal-launch";
@@ -105,6 +110,7 @@ import { boundPromptTitle, type HookEditorOptions } from "../view-model/overlays
 import type { HookSelectorSlider } from "../view-model/overlays/hook-selector";
 import { successLineView } from "./command-views";
 import { extensionOverlay } from "./extension-ui-blocks";
+import { parseBtwShortcutInput } from "./input-controller";
 
 /** Footer hint for a guest-rendered ask selector: the host can't know the guest's bindings, so the defaults. */
 function guestAskHelpText(enterAction: string, extra = ""): string {
@@ -131,6 +137,8 @@ interface MountedAsk {
 	setFocused?(focused: boolean): void;
 	/** Its keys on one line, for the composer under it to show while the ask holds them. */
 	keyHints?(): string;
+	/** What the ask has highlighted, for a side question about it. */
+	question?(): AskHighlight | undefined;
 }
 
 /** A collab guest's answer, an explicit guest cancel, or no guest to ask (collab teardown, relay drop, abort). */
@@ -848,10 +856,22 @@ export class ExtensionUiController {
 		return true;
 	}
 
+	/** The highlighted question (and option) of the ask waiting above the composer; undefined with none. */
+	askQuestion(): AskHighlight | undefined {
+		return this.#ask.peek()?.question?.();
+	}
+
 	/** Gives the keys to the composer (Tab past an ask's last stop, the ask closing). */
 	#focusComposer(): void {
 		this.#ask.peek()?.setFocused?.(false);
 		this.ctx.shell.focus(this.ctx.composer.field);
+	}
+
+	/** An ask's side-question key: the composer takes the keys with the `/btw` sigil typed, unless it holds a draft. */
+	#askAside(): void {
+		this.#focusComposer();
+		// `?` is the /btw shortcut (`parseBtwShortcutInput`).
+		if (!this.ctx.composer.text().trim()) this.ctx.composer.setText("? ");
 	}
 
 	/** The composer's Vim state (reactive: reads its signals). */
@@ -873,10 +893,10 @@ export class ExtensionUiController {
 	 * agent as the user's and closes the ask, not a command, a shell run or a `/btw` follow-up.
 	 */
 	#draftSkipsAsk(): boolean {
-		if (!this.#ask() || this.ctx.isBtwFocused || this.ctx.isBashMode || this.ctx.isPythonMode || this.ctx.isBtwMode)
-			return false;
+		if (!this.#ask() || this.ctx.isBtwFocused || this.ctx.isBashMode || this.ctx.isPythonMode) return false;
+		// The draft itself says whether it is a side question: `ctx.isBtwMode` is set after it changes.
 		const draft = this.ctx.composer.text().trim();
-		return draft.length > 0 && !draft.startsWith("/");
+		return draft.length > 0 && !draft.startsWith("/") && parseBtwShortcutInput(draft) === undefined;
 	}
 
 	/** The ask's warning while sending the composer's draft would skip it, with the key back to it. */
@@ -886,6 +906,19 @@ export class ExtensionUiController {
 		return this.#composerFocused() && back
 			? `${ASK_SKIP_NOTICE} · ${formatKeyHint(back)} answers them`
 			: ASK_SKIP_NOTICE;
+	}
+
+	/** What the ask says while the composer's draft is a `/btw` side question: the question it is about, with the key back. */
+	#asideNotice(): string | undefined {
+		const ask = this.#ask();
+		// The draft itself says whether it is a side question: `ctx.isBtwMode` is set after it changes.
+		if (!ask || this.ctx.isBtwFocused || parseBtwShortcutInput(this.ctx.composer.text()) === undefined)
+			return undefined;
+		const on = ask.question?.();
+		if (on === undefined) return undefined;
+		const about = `Side question about "${on.question}"${on.option === undefined ? "" : `, option "${on.option}"`}`;
+		const back = this.ctx.keybindings.keysFor("app.thinking.cycle")[0];
+		return this.#composerFocused() && back ? `${about} · ${formatKeyHint(back)} back to the form` : about;
 	}
 
 	/**
@@ -898,12 +931,13 @@ export class ExtensionUiController {
 		cancel: () => void,
 		setFocused?: (focused: boolean) => void,
 		keyHints?: () => string,
+		question?: () => AskHighlight | undefined,
 	): () => void {
 		this.ctx.closeLinkBrowser();
 		const slot = this.ctx.shell.dock.slot("ask");
 		let node: UiNode | undefined;
 		slot.set(() => (node = singleNode(view())));
-		const ask: MountedAsk = { node: node!, cancel, setFocused, keyHints };
+		const ask: MountedAsk = { node: node!, cancel, setFocused, keyHints, question };
 		this.#ask.set(ask);
 		this.ctx.statusLine.setAwaitingAnswer(true);
 		if (this.ctx.composer.text().trim()) setFocused?.(false);
@@ -954,6 +988,7 @@ export class ExtensionUiController {
 					},
 					claimKeys: () => this.focusAsk(),
 					releaseKeys: () => this.#focusComposer(),
+					onSideQuestion: () => this.#askAside(),
 					// Clipboard text lands in the focused box through the dialog's paste; images are refused there.
 					onPasteClipboard: () => this.ctx.handleImagePaste(),
 					...(dialogOptions.acceptImages
@@ -981,12 +1016,14 @@ export class ExtensionUiController {
 						timeout,
 						terminalRows: () => this.ctx.shell.size().rows,
 						skipNotice: () => this.#skipNotice(),
+						asideNotice: () => this.#asideNotice(),
 						// The composer's caret mode (`showHardwareCursor`), live as the setting changes.
 						terminalCursor: () => this.ctx.composer.caret() === "terminal",
 					}),
 				() => settle(undefined),
 				focused => model.focused.set(focused),
 				() => htmlFormKeyHints(model),
+				() => model.activeQuestion(),
 			);
 			// Option notes take pasted images while one is being written.
 			const askNode = this.#ask.peek()?.node;
@@ -1042,6 +1079,7 @@ export class ExtensionUiController {
 					},
 					claimKeys: () => this.focusAsk(),
 					releaseKeys: () => this.#focusComposer(),
+					onSideQuestion: () => this.#askAside(),
 				},
 				{ focused: false, native: () => this.ctx.shell.native() },
 			);
@@ -1056,10 +1094,15 @@ export class ExtensionUiController {
 						timeout,
 						terminalRows: () => this.ctx.shell.size().rows,
 						skipNotice: () => this.#skipNotice(),
+						asideNotice: () => this.#asideNotice(),
 					}),
 				() => settle(undefined),
 				focused => model.focused.set(focused),
 				() => swipeDeckKeyHints(model),
+				() => {
+					const question = model.questions[model.current()];
+					return question === undefined ? undefined : { question };
+				},
 			);
 			return () => {
 				// Closed by its signal (a message sent instead, the turn aborted): the cards swiped so far go along.

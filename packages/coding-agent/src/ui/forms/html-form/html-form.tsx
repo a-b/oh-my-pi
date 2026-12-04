@@ -42,6 +42,8 @@ export interface HtmlFormProps {
 	readonly media?: () => ReadonlyMap<string, MediaState>;
 	/** Copy the host shows while sending the draft skips the form. */
 	readonly skipNotice?: () => string | undefined;
+	/** Copy the host shows while the draft below is a /btw side question about this form (terminal). */
+	readonly asideNotice?: () => string | undefined;
 	/** Clock (ms) the countdown reads. */
 	readonly now?: () => number;
 	/** Idle time (ms) after which the draft is sent as it is. */
@@ -526,6 +528,7 @@ export function HtmlFormDialog(props: HtmlFormProps): JSXNode {
 		terminalRows: props.terminalRows?.() ?? 40,
 		media: props.media?.(),
 		skipNotice: props.skipNotice?.(),
+		asideNotice: props.asideNotice?.(),
 		remaining: remaining(),
 		terminalCursor: props.terminalCursor?.() ?? false,
 	});
